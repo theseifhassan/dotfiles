@@ -22,6 +22,8 @@ do
   vim.o.cursorline = true
   vim.o.scrolloff = 10
   vim.o.confirm = true
+  vim.o.winborder = 'rounded'
+  vim.o.wrap = false
 end
 
 do
@@ -215,9 +217,42 @@ do
   require('mini.surround').setup()
 
   local statusline = require 'mini.statusline'
-  statusline.setup { use_icons = vim.g.have_nerd_font }
+  statusline.setup {
+    use_icons = vim.g.have_nerd_font,
+    content = {
+      -- Mode, git branch, diagnostics | relative filename | search, location
+      active = function()
+        local mode, mode_hl = statusline.section_mode { trunc_width = 120 }
+        local git = statusline.section_git { trunc_width = 40 }
+        local diagnostics = statusline.section_diagnostics { trunc_width = 75 }
+        local search = statusline.section_searchcount { trunc_width = 75 }
+        local location = statusline.section_location { trunc_width = 75 }
+        local filename = vim.bo.buftype == 'terminal' and '%t' or '%f%m%r'
+
+        return statusline.combine_groups {
+          { hl = mode_hl, strings = { mode } },
+          { hl = 'MiniStatuslineDevinfo', strings = { git, diagnostics } },
+          '%<', -- Truncate here first when space runs out
+          { hl = 'MiniStatuslineFilename', strings = { filename } },
+          '%=',
+          { hl = mode_hl, strings = { search, location } },
+        }
+      end,
+    },
+  }
 
   statusline.section_location = function() return '%2l:%-2v' end
+
+  -- Long branch names push the filename off the statusline. Cap the git
+  -- section at ~25% of the statusline width and end it with an ellipsis.
+  local section_git = statusline.section_git
+  statusline.section_git = function(args)
+    local s = section_git(args)
+    local width = vim.o.laststatus == 3 and vim.o.columns or vim.api.nvim_win_get_width(0)
+    local max = math.max(12, math.floor(width * 0.25))
+    if vim.fn.strchars(s) > max then s = vim.fn.strcharpart(s, 0, max - 1) .. '…' end
+    return s
+  end
 end
 
 do
@@ -365,6 +400,29 @@ do
   local servers = {
     stylua = {},
 
+    -- TypeScript LSP. Effect's language service (@effect/language-service) is a
+    -- tsserver plugin, so it's loaded from the project's tsconfig.json
+    -- `compilerOptions.plugins`. For that to work, vtsls must use the project's
+    -- own TypeScript (node_modules/typescript), not its bundled copy.
+    vtsls = {
+      settings = {
+        vtsls = {
+          autoUseWorkspaceTsdk = true,
+          experimental = {
+            completion = { enableServerSideFuzzyMatch = true },
+          },
+        },
+        typescript = {
+          tsserver = { maxTsServerMemory = 8192 },
+          inlayHints = {
+            parameterNames = { enabled = 'literals' },
+            variableTypes = { enabled = false },
+            functionLikeReturnTypes = { enabled = true },
+          },
+        },
+      },
+    },
+
     lua_ls = {
       on_init = function(client)
         client.server_capabilities.documentFormattingProvider = false
@@ -438,7 +496,32 @@ do
     default_format_opts = {
       lsp_format = 'fallback',
     },
-    formatters_by_ft = {},
+    formatters_by_ft = (function()
+      local by_ft = {}
+      for _, ft in ipairs {
+        'javascript', 'javascriptreact', 'typescript', 'typescriptreact',
+        'json', 'jsonc', 'json5', 'css', 'scss', 'less', 'html', 'vue',
+        'yaml', 'toml', 'markdown', 'graphql',
+      } do
+        by_ft[ft] = { 'oxfmt' }
+      end
+      return by_ft
+    end)(),
+    formatters = {
+      oxfmt = {
+        -- Only use oxfmt in projects that opt into it: an oxfmt config file, or
+        -- oxfmt installed in node_modules. Otherwise conform skips it and falls
+        -- back to LSP formatting (lsp_format = 'fallback').
+        condition = function(_, ctx)
+          return vim.fs.find({
+            '.oxfmtrc.json',
+            '.oxfmtrc.jsonc',
+            'oxfmt.config.ts',
+            'node_modules/.bin/oxfmt',
+          }, { path = ctx.dirname, upward = true, limit = 1 })[1] ~= nil
+        end,
+      },
+    },
   }
 
   vim.keymap.set(
