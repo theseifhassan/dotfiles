@@ -28,6 +28,7 @@ there). File names use chezmoi's prefixes: `private_` sets mode 0600/0700,
 | `private_dot_config/git/` | Git config, SSH commit signing, personal routing, `allowed_signers` |
 | `private_dot_config/mise/` | Global env and tools (node, bun); secrets from 1Password |
 | `private_dot_config/zsh/`, `nvim/`, `rex/`, `aerospace/` | Shell, editor, terminal and window manager |
+| `private_dot_claudette/` | The personal Claude account's folder: links to the shared parts of `~/.claude` |
 
 ## Everyday use
 
@@ -84,6 +85,24 @@ secret, store it in 1Password and reference it from a template:
 The 1Password CLI works best with the app integration on (Settings →
 Developer → Integrate with 1Password CLI); `op` then unlocks with Touch ID.
 
+## Two Claude accounts
+
+`claude` runs Claude Code on the work account (`~/.claude`), `claudette` on
+the personal one (`~/.claudette`). Both are shell functions
+(`conf.d/claude.zsh`). Each account keeps its own login (Keychain) and
+`.claude.json`; settings, skills, agents, plugins and conversation history
+are shared, because `~/.claudette` links to `~/.claude`.
+
+When one account's limit runs out, exit and type the other name with `-c` to
+continue the same conversation there. Switching also restarts opencode's
+background service on that account, so its Claude Agent connection follows
+(a reply in progress in opencode is cut off; continue it with the next
+message). The active account is kept in `~/.local/state/claude-account`.
+
+User-level MCP servers live in each account's `.claude.json`, so add them to
+both. Never set `CLAUDE_CONFIG_DIR=~/.claude`: the work account is Claude
+Code's default and only works with the variable unset.
+
 ## New machine
 
 1. Set the machine's name: System Settings → General → Sharing → Local
@@ -113,6 +132,8 @@ Developer → Integrate with 1Password CLI); `op` then unlocks with Touch ID.
      `gh auth login` twice.
    - Grant AeroSpace the Accessibility permission when it asks.
    - Install Rex and Grok Bot.
+   - Log in to both Claude accounts: run `claude` and `claudette`, and `/login`
+     in each (work, then personal).
 
 ## Retiring a machine
 
