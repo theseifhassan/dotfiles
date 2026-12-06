@@ -1,0 +1,36 @@
+[credential "https://github.com"]
+	helper = 
+	helper = !/opt/homebrew/bin/gh auth git-credential
+[credential "https://gist.github.com"]
+	helper = 
+	helper = !/opt/homebrew/bin/gh auth git-credential
+[user]
+	name = Seif Hassan
+	email = seif@skydeo.com
+	signingKey = ~/.ssh/id_ed25519_work.pub
+[credential "https://origin.cursor.com/git"]
+	helper = 
+	helper = !{{ .chezmoi.homeDir }}/.local/bin/origin credential-helper
+[credential "https://origin.cursor.com"]
+	helper = 
+	helper = !{{ .chezmoi.homeDir }}/.local/bin/origin credential-helper
+[http "https://origin.cursor.com"]
+	postBuffer = 67108864
+[fetch]
+	uriprotocols = https
+[transfer]
+	bundleURI = true
+[url "git@personal.github.com:theseifhassan/"]
+	insteadOf = git@github.com:theseifhassan/
+[includeIf "hasconfig:remote.*.url:git@github.com:theseifhassan/**"]
+	path = personal.gitconfig
+[includeIf "hasconfig:remote.*.url:git@personal.github.com:**"]
+	path = personal.gitconfig
+[gpg]
+	format = ssh
+[gpg "ssh"]
+	allowedSignersFile = ~/.config/git/allowed_signers
+[commit]
+	gpgSign = true
+[tag]
+	gpgSign = true

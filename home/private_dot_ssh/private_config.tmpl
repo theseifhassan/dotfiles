@@ -1,0 +1,37 @@
+{{- /* Each Mac points at the other one over the tailnet. */ -}}
+{{- $peer := "" -}}
+{{- if eq .chezmoi.hostname "macmini" -}}{{ $peer = "macbook" -}}
+{{- else if eq .chezmoi.hostname "macbook" -}}{{ $peer = "macmini" -}}
+{{- else -}}{{ fail (printf "ssh config: unknown host %q, add it to private_dot_ssh/private_config.tmpl" .chezmoi.hostname) -}}
+{{- end -}}
+# Work identity: GitHub skyseif, Origin
+Host github.com
+    HostName github.com
+    User git
+    IdentityFile ~/.ssh/id_ed25519_work
+    IdentitiesOnly yes
+
+Host origin.cursor.com
+    HostName origin.cursor.com
+    User git
+    IdentityFile ~/.ssh/id_ed25519_work
+    IdentitiesOnly yes
+
+# Personal identity: GitHub theseifhassan
+Host personal.github.com
+    HostName github.com
+    User git
+    IdentityFile ~/.ssh/id_ed25519_personal
+    IdentitiesOnly yes
+
+# Tailnet machines
+Host {{ $peer }}
+    HostName {{ $peer }}
+    User seifhassan
+    IdentityFile ~/.ssh/id_ed25519_login
+    IdentitiesOnly yes
+
+Host *
+    AddKeysToAgent yes
+    UseKeychain yes
+    HashKnownHosts yes
