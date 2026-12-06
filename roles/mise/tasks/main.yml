@@ -34,13 +34,3 @@
   loop:
     - presets
     - secrets.env
-
-- name: Deploy mise activation to zsh
-  ansible.builtin.copy:
-    content: |
-      # mise — version manager (https://mise.jdx.dev)
-      if (( $+commands[mise] )); then
-        eval "$(mise activate zsh)"
-      fi
-    dest: "{{ xdg_config_home }}/zsh/conf.d/mise.zsh"
-    mode: "0644"

@@ -53,23 +53,14 @@
     - role: git
       tags: [git]
 
-    - role: zsh
-      tags: [zsh]
-
     - role: mise
       tags: [mise]
-
-    - role: fzf
-      tags: [fzf]
 
     - role: ghostty
       tags: [ghostty]
 
     - role: tmux
       tags: [tmux]
-
-    - role: neovim
-      tags: [neovim]
 
     - role: zed
       tags: [zed]

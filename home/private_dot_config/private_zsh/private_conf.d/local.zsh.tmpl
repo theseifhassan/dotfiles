@@ -1,0 +1,42 @@
+# Per-machine additions. Machine-specific blocks are switched on hostname.
+
+export PATH="$HOME/.local/bin:$PATH"
+
+# bun (completions call compdef; conf.d is sourced after compinit)
+# BUN_INSTALL is set in xdg.zsh
+export PATH="$BUN_INSTALL/bin:$PATH"
+[[ -s "$BUN_INSTALL/_bun" ]] && source "$BUN_INSTALL/_bun"
+{{- if eq .chezmoi.hostname "macbook" }}
+
+# Railway
+[[ -f "$HOME/.railway/env" ]] && source "$HOME/.railway/env"
+
+# Grok
+export PATH="$HOME/.grok/bin:$PATH"
+
+# Rust / Cargo
+export PATH="$HOME/.cargo/bin:$PATH"
+
+# Google Cloud SDK
+_gcloud="$HOME/Downloads/google-cloud-sdk"
+[[ -f "$_gcloud/path.zsh.inc" ]] && source "$_gcloud/path.zsh.inc"
+[[ -f "$_gcloud/completion.zsh.inc" ]] && source "$_gcloud/completion.zsh.inc"
+unset _gcloud
+{{- end }}
+
+# Ctrl-F: fuzzy-pick a project in ~/Projects and cd into it
+fzf-project-widget() {
+  local root="$HOME/Projects" dir
+  dir=$(print -rl -- $root/*(N/:t) |
+    fzf --height=40% --reverse --prompt='project> ' \
+        --preview="ls -A ${(q)root}/{}") || { zle reset-prompt; return }
+  cd -- "$root/$dir" || return
+  # Re-run precmd hooks so the git info in the prompt refreshes
+  local f
+  for f in precmd $precmd_functions; do
+    (( $+functions[$f] )) && $f
+  done
+  zle reset-prompt
+}
+zle -N fzf-project-widget
+bindkey '^F' fzf-project-widget

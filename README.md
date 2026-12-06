@@ -56,18 +56,40 @@ The roles that touch system settings need sudo; `ansible_become_password` is
 wired per profile from the vault, so `--ask-vault-pass` alone is enough (no
 separate `--ask-become-pass`).
 
+## Shell, editor and Rex (chezmoi)
+
+zsh, Neovim and Rex config live in `home/`, managed by
+[chezmoi](https://chezmoi.io) rather than Ansible (`.chezmoiroot` points
+chezmoi at `home/`). Per-machine differences are templates switched on
+hostname (`home/private_dot_config/private_zsh/private_conf.d/local.zsh.tmpl`,
+`dot_zprofile.tmpl`). The packages these configs need are in
+`home/run_onchange_before_10-brew.sh`; fzf-tab comes from
+`home/.chezmoiexternal.toml`.
+
+```bash
+chezmoi diff     # what would change in ~
+chezmoi apply    # write it
+chezmoi re-add   # pull edits made in ~ back into home/
+```
+
+One-time setup on a machine with this checkout at `~/Projects/dotfiles`:
+
+```bash
+brew install chezmoi
+mkdir -p ~/.config/chezmoi
+echo 'sourceDir = "~/Projects/dotfiles"' > ~/.config/chezmoi/chezmoi.toml
+chezmoi diff && chezmoi apply
+```
+
 ## Roles
 
 | Role | What it does |
 |------|-------------|
 | ssh | The machine's GitHub key (`~/.ssh/id_ed25519_github`, material per profile from the vault); SSH config with the peer machine pinned to its tailnet IP; authorizes the peer profile's key and ensures Remote Login — no machine keys |
 | git | Git config with the machine's single profile identity; GitHub CLI + Graphite CLI |
-| zsh | Zsh config under `ZDOTDIR` (vi mode + native prompt) |
 | mise | Per-project tool/env management; renders profile secrets |
-| fzf | Fuzzy finder, fzf-tab completions, history search |
 | ghostty | Terminal emulator |
 | tmux | Terminal multiplexer + tmux-sessionizer |
-| neovim | Neovim 0.12 + owned config (vim.pack, native LSP, native completion); installs language servers via brew + mise npm backend (no Mason) |
 | claude | Claude Code (the machine's profile account) |
 | zed | Zed editor |
 | apps | Per-app installs — GUI casks (Chrome, Notion, Slack, Figma, Linear, Discord, DataGrip, 1Password), official-DMG apps (Gather, Wispr Flow, Raycast Beta, Alcove; shared install routine), and dev CLIs (Lazygit, ripgrep, gcloud, gws); each task tagged, so `-t slack` targets one and `-t apps` runs all. Slack + Gather work-only, Discord personal-only |

@@ -1,0 +1,5 @@
+# Source XDG base directory variables
+source "$ZDOTDIR/xdg.zsh"
+# EDITOR/VISUAL (and every other non-bootstrap env var) are set by the
+# global mise [env] — mise owns env vars; .zshenv only bootstraps what
+# mise itself needs (XDG paths, ZDOTDIR).

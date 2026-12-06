@@ -1,0 +1,5 @@
+# fzf-tab: Tab completion through fzf (sourced by conf.d/fzf.zsh)
+[".local/share/zsh/plugins/fzf-tab"]
+    type = "git-repo"
+    url = "https://github.com/Aloxaf/fzf-tab.git"
+    refreshPeriod = "168h"
