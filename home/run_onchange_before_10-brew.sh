@@ -51,7 +51,6 @@ cask "paper-design" # Paper, the design tool (not "paper", a wallpaper app)
 cask "raycast"
 cask "slack"
 cask "spotify"
-cask "t3-code" # T3 Code (Beta)
 cask "tailscale-app"
 cask "wispr-flow"
 BREWFILE
