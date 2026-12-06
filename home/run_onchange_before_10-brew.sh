@@ -1,7 +1,7 @@
 #!/bin/sh
 # Every app and CLI tool, on both Macs. chezmoi reruns this when it changes.
 # brew bundle only installs what's missing; it never removes anything.
-# Not on Homebrew (install by hand): Rex, Cursor, Grok Bot.
+# Not on Homebrew (install by hand): Rex, Grok Bot.
 set -e
 eval "$(/opt/homebrew/bin/brew shellenv sh)"
 brew bundle --no-upgrade --file=- <<'BREWFILE'
@@ -40,6 +40,7 @@ cask "chatgpt"
 cask "claude"
 cask "discord"
 cask "google-chrome"
+cask "grok-build-app" # Cursor, renamed Grok Build
 cask "linear"
 cask "notion"
 cask "obsidian"
