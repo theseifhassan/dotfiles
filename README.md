@@ -38,7 +38,8 @@ chezmoi re-add      # pull edits made in ~ back into home/
 ```
 
 `chezmoi diff` and `chezmoi apply` read secrets from 1Password, so they ask
-for the account password when the `op` session (30 minutes) has expired.
+to unlock it (Touch ID with the app integration, otherwise the account
+password once the 30-minute `op` session has expired).
 
 To add an app or tool, add it to the Brewfile in
 `run_onchange_before_10-brew.sh` and apply. Apps that were installed by hand
@@ -71,12 +72,17 @@ GH_TOKEN = "{{ exec(command='gh auth token -u theseifhassan') }}"
 ## Secrets
 
 Secrets are read from 1Password at apply time with `onepasswordRead`, from
-the work account (`skydeo_team`). Nothing secret is committed. To add one,
-store it in 1Password and reference it from a template:
+the work account (skydeo-team.1password.com). Nothing secret is committed.
+The account is named by its ID, which is the same on every Mac (shorthands
+differ between the app integration and accounts added by hand). To add a
+secret, store it in 1Password and reference it from a template:
 
 ```
-{{ onepasswordRead "op://<vault>/<item>/<field>" "skydeo_team" | quote }}
+{{ onepasswordRead "op://<vault>/<item>/<field>" "IQONMIATOZHWHFST76PISFKZH4" | quote }}
 ```
+
+The 1Password CLI works best with the app integration on (Settings →
+Developer → Integrate with 1Password CLI); `op` then unlocks with Touch ID.
 
 ## New machine
 

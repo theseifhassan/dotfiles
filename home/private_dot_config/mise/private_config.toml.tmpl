@@ -1,7 +1,9 @@
-# Global mise config, same on both Macs. Secrets are read from 1Password
-# (work account skydeo_team) at chezmoi apply time; nothing secret is
-# committed. chezmoi asks for the account password when the op session has
-# expired.
+# Global mise config, same on both Macs. Secrets are read from 1Password at
+# chezmoi apply time; nothing secret is committed.
+#
+# The account is named by its ID (skydeo-team.1password.com, work), which is
+# the same on every Mac whether op uses the app integration or an account
+# added by hand; shorthands differ between the two.
 #
 # No GH_TOKEN here: gh uses its keyring accounts, and personal repos switch
 # account with an untracked mise.local.toml.
@@ -9,7 +11,7 @@
 [env]
 EDITOR = "nvim"
 VISUAL = "nvim"
-ELEVENLABS_API_KEY = {{ onepasswordRead "op://Shared/ElevenLabs API Key/password" "skydeo_team" | quote }}
+ELEVENLABS_API_KEY = {{ onepasswordRead "op://Shared/ElevenLabs API Key/password" "IQONMIATOZHWHFST76PISFKZH4" | quote }}
 
 [tools]
 node = "latest"

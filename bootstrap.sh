@@ -8,7 +8,6 @@ REPO_HTTPS="https://github.com/theseifhassan/dotfiles.git"
 REPO_SSH="git@personal.github.com:theseifhassan/dotfiles.git"
 SRC="$HOME/Projects/dotfiles"
 OP_ADDRESS="skydeo-team.1password.com"
-OP_SHORTHAND="skydeo_team" # the mise template reads secrets from this account
 
 step() { printf '\n==> %s\n' "$*"; }
 
@@ -50,13 +49,18 @@ for id in work personal login; do
 done
 
 step "1Password CLI account"
+# With Settings > Developer > "Integrate with 1Password CLI" on, op sees the
+# app's accounts and nothing needs adding.
 if ! op account list 2>/dev/null | grep -q "$OP_ADDRESS"; then
-  echo "Open 1Password and sign in first. Then add the account for the CLI:"
-  op account add --address "$OP_ADDRESS" --shorthand "$OP_SHORTHAND"
+  echo "Sign in to the 1Password app and turn on Settings > Developer >"
+  echo "Integrate with 1Password CLI, or add the account to the CLI by hand:"
+  op account add --address "$OP_ADDRESS"
 fi
 
 step "Dotfiles"
-if [ ! -d "$SRC/.git" ]; then
+if [ -d "$SRC/.git" ]; then
+  git -C "$SRC" pull --ff-only
+else
   mkdir -p "$(dirname "$SRC")"
   git clone "$REPO_HTTPS" "$SRC"
 fi
