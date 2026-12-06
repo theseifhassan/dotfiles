@@ -34,6 +34,7 @@ cask "datagrip"
 
 # Apps
 cask "1password"
+cask "1password-cli" # op: chezmoi reads secrets with it
 cask "nikitabobko/tap/aerospace"
 cask "alcove"
 cask "chatgpt"

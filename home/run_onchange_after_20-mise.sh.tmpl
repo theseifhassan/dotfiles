@@ -1,0 +1,13 @@
+#!/bin/sh
+# Install the global mise tools whenever the config changes.
+# config hash: {{ include "private_dot_config/mise/private_config.toml.tmpl" | sha256sum }}
+set -e
+/opt/homebrew/bin/mise install --yes
+
+# bun now comes from mise. Remove the old curl-installed binary and its bunx
+# links; $BUN_INSTALL/bin stays for packages from `bun add -g`.
+old="$HOME/.local/share/bun/bin"
+rm -f "$old/bun" "$old/bunx"
+if [ -L "$HOME/.local/bin/bunx" ] && [ "$(readlink "$HOME/.local/bin/bunx")" = "$old/bun" ]; then
+  rm -f "$HOME/.local/bin/bunx"
+fi
