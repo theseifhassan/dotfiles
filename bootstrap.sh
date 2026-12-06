@@ -37,7 +37,7 @@ eval "$(/opt/homebrew/bin/brew shellenv bash)"
 
 step "chezmoi, 1Password and its CLI"
 brew install chezmoi
-brew install --cask 1password 1password-cli
+brew install --cask --adopt 1password 1password-cli # adopt: may be installed by hand
 
 step "SSH keys (one per identity; you'll be asked for a passphrase for each)"
 mkdir -p "$HOME/.ssh" && chmod 700 "$HOME/.ssh"
