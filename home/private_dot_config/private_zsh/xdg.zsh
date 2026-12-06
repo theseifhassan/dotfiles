@@ -4,7 +4,6 @@ export XDG_STATE_HOME="$HOME/.local/state"
 export XDG_CACHE_HOME="$HOME/.cache"
 
 # Redirect tools that don't follow XDG by default
-export ANSIBLE_HOME="$XDG_DATA_HOME/ansible"
 export NPM_CONFIG_CACHE="$XDG_CACHE_HOME/npm"
 export DOLT_ROOT_DIR="$XDG_DATA_HOME/dolt"
 

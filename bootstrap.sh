@@ -1,75 +1,88 @@
 #!/bin/bash
+# Set up a fresh Mac from this repo. Safe to re-run: every step skips what's
+# already done. Run it with:
+#   curl -fsSL https://raw.githubusercontent.com/theseifhassan/dotfiles/master/bootstrap.sh | bash
 set -euo pipefail
 
-cd "$(dirname "$0")"
+REPO_HTTPS="https://github.com/theseifhassan/dotfiles.git"
+REPO_SSH="git@personal.github.com:theseifhassan/dotfiles.git"
+SRC="$HOME/Projects/dotfiles"
+OP_ADDRESS="skydeo-team.1password.com"
+OP_SHORTHAND="skydeo_team" # the mise template reads secrets from this account
 
-# First-time setup of the machine this script runs ON (normally the mini, the
-# Ansible controller). Installs the toolchain, then provisions only this
-# machine — pass an inventory limit to override, e.g.:
-#   ./bootstrap.sh          # provision this machine
-#   ./bootstrap.sh all      # provision every machine (targets must be ready)
-# Fresh remote machines are prepared with ./bootstrap-target.sh <host> and
-# then provisioned with: ansible-playbook site.yml --limit work --ask-vault-pass
-LIMIT="${1:-$(scutil --get LocalHostName)}"
+step() { printf '\n==> %s\n' "$*"; }
 
-echo "==> Starting dotfiles bootstrap (site.yml --limit $LIMIT)..."
+# The SSH config template only knows these two machines.
+HOST=$(scutil --get LocalHostName)
+case "$HOST" in
+  macmini | macbook) ;;
+  *)
+    echo "Unknown machine '$HOST'. Add it to home/private_dot_ssh/private_config.tmpl first." >&2
+    exit 1
+    ;;
+esac
 
-# 1. Xcode Command Line Tools
-if ! xcode-select -p &>/dev/null; then
-  echo "==> Installing Xcode Command Line Tools..."
+step "Xcode Command Line Tools"
+if ! xcode-select -p >/dev/null 2>&1; then
   xcode-select --install
-  echo "    Waiting for Xcode CLT installation to complete..."
-  elapsed=0
-  until xcode-select -p &>/dev/null; do
-    if (( elapsed >= 600 )); then
-      echo "ERROR: Timed out waiting for Xcode CLT. Install manually and re-run." >&2
-      exit 1
-    fi
-    sleep 10
-    elapsed=$((elapsed + 10))
-  done
-  echo "    Xcode CLT installed."
-else
-  echo "==> Xcode Command Line Tools already installed."
+  echo "Finish the installer window, then re-run this script."
+  exit 0
 fi
 
-# 2. Homebrew
-if ! command -v brew &>/dev/null; then
-  echo "==> Installing Homebrew..."
-  installer="$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)" || {
-    echo "ERROR: Failed to download Homebrew installer." >&2; exit 1;
-  }
-  /bin/bash -c "$installer" || {
-    echo "ERROR: Homebrew installation failed." >&2; exit 1;
-  }
-  echo "    Homebrew installed."
-else
-  echo "==> Homebrew already installed."
+step "Homebrew"
+if [ ! -x /opt/homebrew/bin/brew ]; then
+  /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+fi
+eval "$(/opt/homebrew/bin/brew shellenv bash)"
+
+step "chezmoi, 1Password and its CLI"
+brew install chezmoi
+brew install --cask 1password 1password-cli
+
+step "SSH keys (one per identity; you'll be asked for a passphrase for each)"
+mkdir -p "$HOME/.ssh" && chmod 700 "$HOME/.ssh"
+for id in work personal login; do
+  key="$HOME/.ssh/id_ed25519_$id"
+  if [ ! -f "$key" ]; then
+    ssh-keygen -t ed25519 -f "$key" -C "$HOST $id"
+  fi
+  ssh-add --apple-use-keychain "$key"
+done
+
+step "1Password CLI account"
+if ! op account list 2>/dev/null | grep -q "$OP_ADDRESS"; then
+  echo "Open 1Password and sign in first. Then add the account for the CLI:"
+  op account add --address "$OP_ADDRESS" --shorthand "$OP_SHORTHAND"
 fi
 
-if [[ -x /opt/homebrew/bin/brew ]]; then
-  eval "$(/opt/homebrew/bin/brew shellenv)"
-elif [[ -x /usr/local/bin/brew ]]; then
-  eval "$(/usr/local/bin/brew shellenv)"
+step "Dotfiles"
+if [ ! -d "$SRC/.git" ]; then
+  mkdir -p "$(dirname "$SRC")"
+  git clone "$REPO_HTTPS" "$SRC"
 fi
+mkdir -p "$HOME/.config/chezmoi"
+[ -f "$HOME/.config/chezmoi/chezmoi.toml" ] ||
+  printf 'sourceDir = "%s"\n' "$SRC" > "$HOME/.config/chezmoi/chezmoi.toml"
+chezmoi apply -v
 
-if ! command -v brew &>/dev/null; then
-  echo "ERROR: Homebrew not found on PATH after install." >&2
-  exit 1
-fi
+# Push over SSH from now on (works once the personal key is on GitHub).
+git -C "$SRC" remote set-url origin "$REPO_SSH"
 
-# 3. Ansible
-if ! brew list --formula ansible &>/dev/null; then
-  echo "==> Installing ansible..."
-  brew install ansible
-else
-  echo "==> ansible already installed."
-fi
+cat <<EOF
 
-# 4. Install Ansible collections
-echo "==> Installing Ansible collections..."
-ansible-galaxy collection install -r requirements.yml
+==> Done. Finish by hand (see README, "New machine"):
 
-# 5. Run the playbook
-echo "==> Running Ansible playbook (site.yml --limit $LIMIT)..."
-ansible-playbook site.yml --limit "$LIMIT" --ask-vault-pass
+1. GitHub skyseif (work): add as Authentication AND Signing key
+$(cat "$HOME/.ssh/id_ed25519_work.pub")
+
+2. Origin: origin ssh-key add ~/.ssh/id_ed25519_work.pub
+
+3. GitHub theseifhassan (personal): add as Authentication AND Signing key
+$(cat "$HOME/.ssh/id_ed25519_personal.pub")
+
+4. The other Mac: append to its ~/.ssh/authorized_keys
+$(cat "$HOME/.ssh/id_ed25519_login.pub")
+
+5. Add the work and personal keys to home/private_dot_config/git/allowed_signers
+   and commit.
+EOF

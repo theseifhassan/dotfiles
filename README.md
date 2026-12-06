@@ -1,161 +1,115 @@
 # Dotfiles
 
-Ansible-based macOS dotfiles.
+macOS setup for two Macs, `macmini` and `macbook`, managed with
+[chezmoi](https://chezmoi.io). Both machines are full work and personal
+environments and get the same config; the few differences are switched on
+hostname in templates.
 
-Two machines, one profile each — both full development environments:
+Each Mac applies the repo itself. There is no controller: the MacBook can be
+set up and kept current without the mini.
 
-- **Personal** — the Mac mini (`macmini`). Also the Ansible controller: it
-  provisions itself over the local connection and pushes to the MacBook over
-  Tailscale SSH.
-- **Work** — the MacBook (`macbook`). Provisioned by push from the mini; no
-  personal credential ever lands on it.
+## Layout
 
-Both machines run the same `site.yml` role list. Profile differences (git
-identity, tokens, app picks) live in `group_vars/personal/` and
-`group_vars/work/`; the inventory decides which machine is which. Both join
-the tailnet, and either can SSH to the other from anywhere: the tailnet is
-the encrypted network, auth is sshd + the peer profile's key. Tailscale SSH
-is deliberately OFF — its macOS server is broken upstream
-(tailscale/tailscale#18957), and with the pref on, tailscaled claims tailnet
-port 22 and blackholes it. Re-enable via `tailscale_ssh` once fixed.
+Everything chezmoi manages lives in `home/` (`.chezmoiroot` points chezmoi
+there). File names use chezmoi's prefixes: `private_` sets mode 0600/0700,
+`dot_` becomes `.`, and `.tmpl` files are templates.
 
-## Quick Start
+| Path in `home/` | What it does |
+|---|---|
+| `run_onchange_before_10-brew.sh` | The Brewfile: every app and CLI tool, both Macs. Reruns when it changes; installs what's missing, never removes |
+| `run_onchange_after_15-installers.sh` | claude, origin and opencode through their own self-updating installers, only if missing |
+| `run_onchange_after_20-mise.sh.tmpl` | `mise install` when the mise config changes |
+| `run_onchange_after_30-sshd-hardening.sh` | Key-only SSH login (`/etc/ssh/sshd_config.d/200-hardening.conf`, needs sudo when it changes) |
+| `run_onchange_after_40-aerospace-reload.sh.tmpl` | Reloads AeroSpace when its config changes |
+| `run_after_41-obs-plugins.sh` | Mirrors OBS plugin casks (DroidCam) into the user plugins folder |
+| `run_after_50-fonts.sh` | Copies fonts from the private fonts repo into `~/Library/Fonts` |
+| `.chezmoiexternal.toml` | fzf-tab, and the private fonts repo (cloned with the personal key) |
+| `private_dot_ssh/` | SSH config: work and personal GitHub, Origin, and the other Mac |
+| `private_dot_config/git/` | Git config, SSH commit signing, personal routing, `allowed_signers` |
+| `private_dot_config/mise/` | Global env and tools (node, bun); secrets from 1Password |
+| `private_dot_config/zsh/`, `nvim/`, `rex/`, `aerospace/` | Shell, editor, terminal and window manager |
 
-All commands run from the mini (the controller):
-
-```bash
-# First-time controller setup (installs toolchain, provisions this machine)
-./bootstrap.sh
-
-# Re-run for this machine / the MacBook / both
-ansible-playbook site.yml --limit personal --ask-vault-pass
-ansible-playbook site.yml --limit work --ask-vault-pass
-ansible-playbook site.yml --ask-vault-pass
-
-# Single role
-ansible-playbook site.yml -t claude --ask-vault-pass
-```
-
-### Provisioning a fresh MacBook
-
-1. Make it reachable over SSH: enable Remote Login (System Settings → General
-   → Sharing) on the LAN, or join it to the tailnet with Tailscale SSH.
-2. Prepare it from the mini (installs Xcode CLT + Homebrew over SSH):
-
-   ```bash
-   ./bootstrap-target.sh macbook
-   ```
-
-3. Add the work-profile vault keys if not present (see Secrets below), then:
-
-   ```bash
-   ansible-playbook site.yml --limit work --ask-vault-pass
-   ```
-
-The roles that touch system settings need sudo; `ansible_become_password` is
-wired per profile from the vault, so `--ask-vault-pass` alone is enough (no
-separate `--ask-become-pass`).
-
-## Shell, editor and Rex (chezmoi)
-
-zsh, Neovim and Rex config live in `home/`, managed by
-[chezmoi](https://chezmoi.io) rather than Ansible (`.chezmoiroot` points
-chezmoi at `home/`). Per-machine differences are templates switched on
-hostname (`home/private_dot_config/private_zsh/private_conf.d/local.zsh.tmpl`,
-`dot_zprofile.tmpl`). The packages these configs need are in
-`home/run_onchange_before_10-brew.sh`; fzf-tab comes from
-`home/.chezmoiexternal.toml`.
+## Everyday use
 
 ```bash
-chezmoi diff     # what would change in ~
-chezmoi apply    # write it
-chezmoi re-add   # pull edits made in ~ back into home/
+chezmoi diff        # what would change in ~
+chezmoi apply -v    # write it
+chezmoi re-add      # pull edits made in ~ back into home/
 ```
 
-One-time setup on a machine with this checkout at `~/Projects/dotfiles`:
+`chezmoi diff` and `chezmoi apply` read secrets from 1Password, so they ask
+for the account password when the `op` session (30 minutes) has expired.
 
-```bash
-brew install chezmoi
-mkdir -p ~/.config/chezmoi
-echo 'sourceDir = "~/Projects/dotfiles"' > ~/.config/chezmoi/chezmoi.toml
-chezmoi diff && chezmoi apply
+To add an app or tool, add it to the Brewfile in
+`run_onchange_before_10-brew.sh` and apply. Apps that were installed by hand
+are adopted, not reinstalled.
+
+Not on Homebrew, install by hand: **Rex**, **Grok Bot**.
+
+## SSH keys and identities
+
+Each Mac has its own three keys, never copied between machines and never in
+this repo. Every key has a passphrase, stored in the macOS Keychain.
+
+| Key | Comment | Used for |
+|---|---|---|
+| `~/.ssh/id_ed25519_work` | `<host> work` | GitHub `skyseif` (auth + signing), Origin |
+| `~/.ssh/id_ed25519_personal` | `<host> personal` | GitHub `theseifhassan` (auth + signing), via host `personal.github.com` |
+| `~/.ssh/id_ed25519_login` | `<host> login` | Logging in to the other Mac |
+
+Git picks the identity from the remote: `git@github.com:theseifhassan/…` is
+rewritten to `personal.github.com` and gets the personal email and signing
+key (`personal.gitconfig`); everything else is work. Every commit and tag is
+signed. `gh` keeps both accounts in its keyring; a personal repo switches
+`gh` to `theseifhassan` with an untracked `mise.local.toml`:
+
+```toml
+[env]
+GH_TOKEN = "{{ exec(command='gh auth token -u theseifhassan') }}"
 ```
-
-## Roles
-
-| Role | What it does |
-|------|-------------|
-| ssh | The machine's GitHub key (`~/.ssh/id_ed25519_github`, material per profile from the vault); SSH config with the peer machine pinned to its tailnet IP; authorizes the peer profile's key and ensures Remote Login — no machine keys |
-| git | Git config with the machine's single profile identity; GitHub CLI + Graphite CLI |
-| mise | Per-project tool/env management; renders profile secrets |
-| ghostty | Terminal emulator |
-| tmux | Terminal multiplexer + tmux-sessionizer |
-| claude | Claude Code (the machine's profile account) |
-| zed | Zed editor |
-| apps | Per-app installs — GUI casks (Chrome, Notion, Slack, Figma, Linear, Discord, DataGrip, 1Password), official-DMG apps (Gather, Wispr Flow, Raycast Beta, Alcove; shared install routine), and dev CLIs (Lazygit, ripgrep, gcloud, gws); each task tagged, so `-t slack` targets one and `-t apps` runs all. Slack + Gather work-only, Discord personal-only |
-| obs | OBS Studio with DroidCam plugin (personal only) |
-| fonts | Berkeley Mono from a private personal repo — cloned on the controller, pushed to targets |
-| tailscale | Headless `tailscaled` system daemon; joins the tailnet with Tailscale SSH on every machine |
-| colima | Docker runtime via Colima |
-
-Foundation roles (`xdg`, `homebrew`) are pulled in automatically via role dependencies.
-
-App split: shared on both — Chrome, Notion, Figma, Linear, DataGrip, Raycast
-Beta, Wispr Flow, Alcove, 1Password, Zed. Work-only — Slack, Gather.
-Personal-only — Discord, OBS.
-
-## Shell Keybindings
-
-| Keybinding | Context | Action |
-|------------|---------|--------|
-| `Ctrl-r` | Shell | fzf-powered reverse history search |
-| `**<TAB>` | Shell | fzf file/path completion trigger |
-| `<TAB>` | Shell | fzf-tab fuzzy completion (replaces default menu) |
-| `Ctrl-f` | Shell | Launch tmux-sessionizer |
-| `<prefix> f` | tmux | Launch tmux-sessionizer |
-
-## tmux-sessionizer
-
-Based on [ThePrimeagen's script](https://github.com/ThePrimeagen/.dotfiles). Searches `~/Desktop` for project directories and `~/Desktop/worktrees/{project}` for individual worktree checkouts (the `search_paths` array in the script), then creates or switches to a named tmux session rooted at the selected directory. Worktree sessions are named `{project}/{worktree}`; everything else uses the bare directory name.
-
-The script is deployed to `~/.local/bin/tmux-sessionizer` and can also be called directly with a path argument:
-
-```bash
-tmux-sessionizer ~/Desktop/my-app
-```
-
-## mise env
-
-[mise](https://mise.jdx.dev) is the single global owner of env vars, secrets,
-and tool versions. The global config (`~/.config/mise/config.toml`, rendered
-per profile by the `mise` role, mode 0600) carries everything in one place:
-`[env]` (EDITOR/VISUAL, `CLAUDE_CONFIG_DIR`, `FZF_DEFAULT_OPTS`,
-`SAW_WORKTREE_ROOT`, and the profile secrets like `GH_TOKEN` inline from the
-vault) and `[tools]` (node, pnpm, bun). Rotating a secret means editing the
-vault and re-running the playbook.
-
-The only env vars set outside mise are the bootstrap ones mise itself depends
-on: the XDG paths and `ZDOTDIR`, exported from `~/.zshenv` before mise
-activates. Everything else — including new API keys — goes in the mise
-config, never in zsh files.
-
-General CLIs (`gh`, `gt`, `lazygit`) are installed globally via Homebrew (the
-`git` and `apps` roles), so they're deliberately not managed by mise.
 
 ## Secrets
 
-Secrets are encrypted in the repo via Ansible Vault (`group_vars/all/vault.yml`)
-and rendered at playbook time into the machine's mise config
-(`~/.config/mise/config.toml`, mode 0600). Nothing plaintext is ever
-committed. The vault holds both profiles' secrets; each machine only ever
-receives its own profile's.
+Secrets are read from 1Password at apply time with `onepasswordRead`, from
+the work account (`skydeo_team`). Nothing secret is committed. To add one,
+store it in 1Password and reference it from a template:
 
-Keys the vault must hold (add with `ansible-vault edit group_vars/all/vault.yml`):
+```
+{{ onepasswordRead "op://<vault>/<item>/<field>" "skydeo_team" | quote }}
+```
 
-| Key | Used by |
-|-----|---------|
-| `vault_sudo_password.personal` / `.work` | become password per machine |
-| `vault_gh_token.personal` / `.work` | mise config `[env]` per profile |
-| `vault_graphite_token.personal` / `.work` | Graphite user config per profile |
-| `vault_ssh_key.personal` / `.work` | the profile SSH keypair per machine |
-| `vault_tailscale_authkey` | optional non-interactive `tailscale up` |
+## New machine
+
+1. Set the machine's name: System Settings → General → Sharing → Local
+   hostname, `macmini` or `macbook` (any other name needs a block in
+   `home/private_dot_ssh/private_config.tmpl`).
+2. Sign in to the App Store and iCloud, then run:
+
+   ```bash
+   curl -fsSL https://raw.githubusercontent.com/theseifhassan/dotfiles/master/bootstrap.sh | bash
+   ```
+
+   It installs Xcode CLT, Homebrew, chezmoi and 1Password; creates the three
+   SSH keys (asking for passphrases); adds the 1Password CLI account; clones
+   this repo to `~/Projects/dotfiles`; and runs `chezmoi apply`. Re-run it
+   after any step that stops it.
+3. Register the keys it prints:
+   - work key → GitHub `skyseif`, as an Authentication key and a Signing key
+   - work key → Origin: `origin auth login`, then
+     `origin ssh-key add ~/.ssh/id_ed25519_work.pub`
+   - personal key → GitHub `theseifhassan`, Authentication and Signing
+   - login key → the other Mac's `~/.ssh/authorized_keys`
+4. Add the new work and personal public keys to
+   `home/private_dot_config/git/allowed_signers`, commit and push.
+5. By hand, once:
+   - Turn on Remote Login: System Settings → General → Sharing.
+   - Sign in to Tailscale (the app), and to `gh` with both accounts:
+     `gh auth login` twice.
+   - Grant AeroSpace the Accessibility permission when it asks.
+   - Install Rex and Grok Bot.
+
+## Retiring a machine
+
+Delete its keys from both GitHub accounts and from Origin
+(`origin ssh-key delete`), remove its login key from the other Mac's
+`authorized_keys`, and remove its lines from `allowed_signers`.
