@@ -1,0 +1,6 @@
+#!/bin/sh
+# Reload AeroSpace when its config changes.
+# config hash: {{ include "private_dot_config/aerospace/aerospace.toml" | sha256sum }}
+if pgrep -xq AeroSpace; then
+  /opt/homebrew/bin/aerospace reload-config
+fi

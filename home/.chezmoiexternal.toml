@@ -3,3 +3,10 @@
     type = "git-repo"
     url = "https://github.com/Aloxaf/fzf-tab.git"
     refreshPeriod = "168h"
+
+# Private fonts, cloned with the personal key (installed by run_after_50-fonts.sh)
+[".local/share/fonts"]
+    type = "git-repo"
+    url = "git@personal.github.com:theseifhassan/fonts.git"
+    refreshPeriod = "168h"
+    clone.args = ["--depth", "1"]
